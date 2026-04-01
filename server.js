@@ -8,13 +8,22 @@ const jwt = require('jsonwebtoken');
 
 const app = express();
 
-const pool = new Pool({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT),
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME,
-});
+/* =========================================================
+   DATABASE
+========================================================= */
+
+const pool = process.env.DATABASE_URL
+  ? new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: { rejectUnauthorized: false },
+    })
+  : new Pool({
+      host: process.env.DB_HOST,
+      port: Number(process.env.DB_PORT),
+      user: process.env.DB_USER,
+      password: process.env.DB_PASSWORD,
+      database: process.env.DB_NAME,
+    });
 
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
@@ -267,9 +276,10 @@ app.post('/api/impressao/clientes', autenticar, async (req, res) => {
     }
 
     const nomeLimpo = nome.trim();
-    const tipoLimpo = (tipo || 'final').trim().toLowerCase() === 'terceirizado'
-      ? 'terceirizado'
-      : 'final';
+    const tipoLimpo =
+      (tipo || 'final').trim().toLowerCase() === 'terceirizado'
+        ? 'terceirizado'
+        : 'final';
 
     const existing = await pool.query(
       `SELECT id, nome, tipo
@@ -668,13 +678,13 @@ app.get('/api/impressao/dashboard', autenticar, async (req, res) => {
     concluidasMes.rows.forEach(row => {
       const key = materialDashboardKey(row.material);
       if (!key) return;
-      totaisMes[key] += (Number(row.area_m2 || 0) * Number(row.qtd || 1));
+      totaisMes[key] += Number(row.area_m2 || 0) * Number(row.qtd || 1);
     });
 
     concluidasHoje.rows.forEach(row => {
       const key = materialDashboardKey(row.material);
       if (!key) return;
-      totaisHoje[key] += (Number(row.area_m2 || 0) * Number(row.qtd || 1));
+      totaisHoje[key] += Number(row.area_m2 || 0) * Number(row.qtd || 1);
     });
 
     return res.json({
@@ -808,9 +818,102 @@ app.post('/api/impressao/perdas', autenticar, async (req, res) => {
 });
 
 /* =========================================================
+   CRIAÇÃO AUTOMÁTICA DAS TABELAS
+========================================================= */
+
+async function criarTabelas() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      name VARCHAR(255) NOT NULL,
+      email VARCHAR(255) UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS notes (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      content TEXT NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS impressao_clientes (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      nome VARCHAR(255) NOT NULL,
+      tipo VARCHAR(50) NOT NULL DEFAULT 'final',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_impressao_clientes_user_nome_lower
+    ON impressao_clientes (user_id, LOWER(nome));
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS impressao_demandas (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      cliente VARCHAR(255) NOT NULL,
+      cliente_tipo VARCHAR(50) NOT NULL DEFAULT 'final',
+      material VARCHAR(255) NOT NULL,
+      acabamento VARCHAR(255) NOT NULL,
+      qtd INTEGER NOT NULL DEFAULT 1,
+      tam VARCHAR(255) NOT NULL,
+      area_m2 NUMERIC(12,4) NOT NULL DEFAULT 0,
+      data_entrega DATE NOT NULL,
+      info TEXT DEFAULT '',
+      img TEXT DEFAULT '',
+      urgente BOOLEAN NOT NULL DEFAULT FALSE,
+      reimp BOOLEAN NOT NULL DEFAULT FALSE,
+      concluido INTEGER NOT NULL DEFAULT 0,
+      concluida BOOLEAN NOT NULL DEFAULT FALSE,
+      impresso_em TIMESTAMP NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS impressao_perdas (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      material VARCHAR(255) NOT NULL,
+      quantidade INTEGER NOT NULL DEFAULT 1,
+      largura_m NUMERIC(12,4) NOT NULL DEFAULT 0,
+      altura_m NUMERIC(12,4) NOT NULL DEFAULT 0,
+      area_m2_perdida NUMERIC(12,4) NOT NULL DEFAULT 0,
+      motivo VARCHAR(255) NOT NULL,
+      motivo_raw TEXT DEFAULT '',
+      observacao TEXT DEFAULT '',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  console.log('Tabelas verificadas/criadas com sucesso.');
+}
+
+/* =========================================================
    START
 ========================================================= */
 
-app.listen(process.env.PORT || 3000, () => {
-  console.log('Servidor rodando em http://localhost:3000');
-});
+async function iniciarServidor() {
+  try {
+    await criarTabelas();
+
+    app.listen(process.env.PORT || 3000, () => {
+      console.log(`Servidor rodando na porta ${process.env.PORT || 3000}`);
+    });
+  } catch (error) {
+    console.error('Erro ao iniciar servidor:', error);
+    process.exit(1);
+  }
+}
+
+iniciarServidor();
