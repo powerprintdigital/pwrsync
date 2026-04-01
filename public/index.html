@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Power Print - Início</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- [ADD] Define o modo do index:
+       - normal (tabs): gerenciador de abas + iframes
+       - embed: página normal (home) para rodar dentro da aba -->
+  <script>
+    (function () {
+      const params = new URLSearchParams(location.search);
+      const isEmbed = params.get('embed') === '1';
+      window.__PWR_EMBED_MODE__ = isEmbed;
+
+      // Evita abrir o index "com abas" dentro de um iframe.
+      // Se algum módulo voltar pra index.html sem embed, forçamos embed dentro da aba.
+      try {
+        if (window !== window.top && !isEmbed) {
+          location.replace('index.html?embed=1');
+          return;
+        }
+      } catch (e) {}
+
+      document.documentElement.setAttribute('data-pwr-mode', isEmbed ? 'embed' : 'tabs');
+    })();
+  </script>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+
+    /* Base (mantém seu padrão) */
+    body {
+      background: #fafafa;
+      color: #333;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 1400px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0;
+      padding-top: 10px;
+      padding-bottom: 4px;
+      background: transparent;
+    }
+    .header-content {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0;
+    }
+    .logo-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-img {
+      max-height: 30px;
+      background: white;
+      border-radius: 6px;
+      padding: 1.5px 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      margin-left: 2px;
+    }
+    .notification-icon {
+      cursor: pointer;
+      position: relative;
+      padding: 7px;
+      background: #f3f4f6;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.3s;
+    }
+    .notification-icon:hover { background: #e5e7eb; }
+    .notification-icon svg { width: 18px; height: 18px; }
+    .notification-badge {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      background: #ef4444;
+      color: white;
+      font-size: 10px;
+      font-weight: bold;
+      padding: 2px 6px;
+      border-radius: 999px;
+      line-height: 1;
+    }
+    .notification-panel {
+      position: absolute;
+      top: 44px;
+      left: 0;
+      background: #fff;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      border-radius: 8px;
+      padding: 10px 14px;
+      min-width: 260px;
+      z-index: 10;
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .notification-panel.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    .notification-panel p { font-size: 13px; color: #444; margin: 0; }
+
+    /* Lista de notificações */
+    .notif-list { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .notificacao-item { border: 1px solid #eee; border-radius: 8px; padding: 8px; background: #fafafa; }
+    .notificacao-item.nao-visto { border-color: #e6eefc; background: #f7fbff; }
+    .notif-title { font-weight: 600; font-size: 13px; color: #1b2530; margin-bottom: 3px; }
+    .notif-msg { font-size: 13px; color: #444; }
+    .notif-time { font-size: 11px; color: #888; margin-top: 4px; }
+    .notif-actions { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 8px; }
+    .notif-btn { border: none; background: #2563eb; color: #fff; padding: 5px 8px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+    .notif-btn:disabled { opacity: .6; cursor: not-allowed; }
+    .notif-btn-secondary { background: #f3f4f6; color: #333; }
+
+    .user-info { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .user-nome-cargo { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-width: 0; }
+    .user-greeting {
+      font-size: 15px;
+      font-weight: 600;
+      color: #1b2530;
+      line-height: 1.2;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      max-width: 170px;
+    }
+    .user-cargo {
+      font-size: 13px;
+      color: #b3b3b3;
+      font-weight: 400;
+      margin-top: -1.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 140px;
+    }
+    .user-avatar {
+      width: 28px;
+      height: 28px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 13.5px;
+      font-weight: bold;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-left: 0;
+      flex-shrink: 0;
+    }
+    .btn-sair {
+      background: #f44336;
+      color: white;
+      border: none;
+      padding: 6px 15px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 15px;
+      margin-left: 0;
+      transition: background .18s;
+      flex-shrink: 0;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+      display: flex;
+      align-items: center;
+    }
+    .btn-sair:hover { background: #bc1c1c; }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+      padding: 40px 30px;
+      width: 100%;
+      max-width: 1400px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      flex: 1;
+      overflow: visible;
+    }
+    .welcome-title { font-size: 20px; font-weight: 500; color: #333; margin-bottom: 10px; text-align: center; }
+    .welcome-subtitle { font-size: 14px; color: #666; text-align: center; margin-bottom: 30px; }
+    .button-grid { display: flex; flex-wrap: nowrap; overflow-x: auto; overflow-y: visible; justify-content: center; gap: 20px; width: 100%; padding-top: 12px; }
+    .module-button {
+      background: #154671;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      width: 140px;
+      height: 140px;
+      padding: 24px 0;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 500;
+      font-size: 14px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.25s ease;
+      position: relative;
+      z-index: 1;
+    }
+    .module-button:hover { background: #1e40af; transform: translateY(-4px); box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15); }
+    .module-button svg { width: 36px; height: 36px; margin-bottom: 10px; }
+
+    /* Bloqueio visual minimalista */
+    .module-blocked {
+      background: #f3f4f6 !important;
+      color: #b1b1b1 !important;
+      border: 2px dashed #d0d0d0 !important;
+      opacity: 1 !important;
+      filter: grayscale(0.18);
+      cursor: not-allowed !important;
+      pointer-events: none !important;
+      box-shadow: none !important;
+      position: relative;
+    }
+    .module-blocked .em-breve {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      width: 100%;
+      position: absolute;
+      top: 0; left: 0;
+      font-size: 14px;
+    }
+    .modulo-nome-bloqueado {
+      font-weight: 600;
+      font-size: 16px;
+      color: #8c8c8c;
+      margin-bottom: 2px;
+      letter-spacing: 0.03em;
+    }
+    .module-blocked svg, .module-blocked i[data-lucide] { color: #b1b1b1 !important; margin-bottom: 10px; }
+    .module-blocked .em-breve-icon { margin-bottom: 6px; color: #b1b1b1 !important; width: 32px; height: 32px; display: block; }
+
+    .footer { margin-top: 40px; font-size: 12px; color: #666; text-align: center; }
+
+    /* ====== PWR TABS (LAYOUT DO PRINT) ====== */
+    /* [CHANGED] Tabs: ocupar praticamente toda a largura e reduzir margens laterais */
+    html[data-pwr-mode="tabs"] body{
+      align-items: stretch;     /* antes era center */
+      padding: 6px 8px;         /* antes era 12px */
+      height: 100vh;
+      min-height: 100vh;
+    }
+    html[data-pwr-mode="tabs"] #embedApp{ display:none !important; }
+    html[data-pwr-mode="tabs"] #tabApp{ display:flex !important; }
+
+    /* [CHANGED] Embed: reduzir margens laterais dentro do iframe também */
+    html[data-pwr-mode="embed"] body{
+      align-items: stretch;
+      padding: 10px 12px;       /* antes era 20px */
+      min-height: 100vh;
+    }
+    html[data-pwr-mode="embed"] header,
+    html[data-pwr-mode="embed"] .footer,
+    html[data-pwr-mode="embed"] .card{
+      max-width: 100% !important; /* antes 1400px */
+    }
+
+    html[data-pwr-mode="embed"] #tabApp{ display:none !important; }
+    html[data-pwr-mode="embed"] #embedApp{ display:block !important; }
+
+    /* Container geral do gerenciador de abas */
+    #tabApp{
+      display:none;
+      width: 100%;
+      max-width: 100%;     /* [CHANGED] antes 1400px */
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Linha única das abas (vermelho do print) */
+    .tabs-topbar{
+      width: 100%;
+      display:flex;
+      align-items:flex-end;
+      gap: 10px;
+      min-height: 42px;
+    }
+    .tabs-strip{
+      flex:1;
+      min-width:0;
+      display:flex;
+      align-items:flex-end;
+      gap: 6px;
+      overflow-x:auto;
+      overflow-y:hidden;
+      scrollbar-width: thin;
+      padding-bottom: 0;
+    }
+
+    /* Tab estilo Chrome (aproximação) */
+    .tab-btn{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      background:#e9eaed;
+      border:1px solid #d7d9dd;
+      border-bottom:none;
+      border-top-left-radius: 12px;
+      border-top-right-radius: 12px;
+      padding: 8px 12px;
+      cursor:pointer;
+      user-select:none;
+      min-width: 140px;
+      max-width: 260px;
+      white-space:nowrap;
+      box-shadow: 0 -1px 0 rgba(255,255,255,0.9) inset;
+      position: relative;
+    }
+    .tab-btn:hover{ background:#e3e5ea; }
+    .tab-btn.active{
+      background:#ffffff;
+      z-index: 3;
+    }
+    .tab-title{
+      font-size: 13px;
+      font-weight: 600;
+      overflow:hidden;
+      text-overflow: ellipsis;
+      min-width:0;
+      flex:1;
+      color:#1b2530;
+    }
+    .tab-close{
+      width: 22px;
+      height: 22px;
+      border:none;
+      background: transparent;
+      border-radius: 6px;
+      cursor:pointer;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color:#4b5563;
+      flex-shrink:0;
+    }
+    .tab-close:hover{ background:#f3f4f6; color:#111827; }
+    .tab-close svg{ width: 16px; height: 16px; }
+
+    .tab-add{
+      background:#154671;
+      color:#fff;
+      border:none;
+      border-radius: 10px;
+      padding: 9px 12px;
+      cursor:pointer;
+      font-weight: 600;
+      display:flex;
+      align-items:center;
+      gap: 8px;
+      flex-shrink:0;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .tab-add:hover{ filter: brightness(1.06); }
+    .tab-add svg{ width: 16px; height: 16px; }
+
+    /* Área verde (onde roda o módulo inteiro) */
+    .tab-stage{
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      background:#fff;
+      border-radius: 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+      overflow:hidden;
+      position: relative;
+    }
+
+    .tab-iframe{
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: none;
+      background: #fff;
+    }
+    .tab-iframe.active{ display:block; }
+
+    /* Responsivo */
+    @media (max-width: 950px) {
+      .header-content { padding-left: 5px; padding-right: 5px; }
+      .user-greeting { max-width: 110px;}
+      .user-cargo { max-width: 80px;}
+    }
+    @media (max-width: 768px) {
+      .button-grid { flex-wrap: wrap; justify-content: center; overflow-x: unset; }
+      .module-button { width: 100px; height: 100px; font-size: 12px; padding: 16px 0; }
+      .module-button svg { width: 24px; height: 24px; margin-bottom: 8px; }
+      .module-blocked .em-breve-icon { width: 20px; height: 20px; }
+      .modulo-nome-bloqueado { font-size: 13px; }
+      .logo-img { max-height: 20px; padding: 1px 4px; }
+      .notification-icon { padding: 4px; }
+      html[data-pwr-mode="tabs"] body{ padding: 6px; }
+      html[data-pwr-mode="embed"] body{ padding: 8px; }
+      .tab-btn{ min-width: 130px; max-width: 220px; padding: 8px 10px; }
+    }
+    @media (max-width: 430px) {
+      header, .header-content {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+      }
+      .logo-group {
+        width: 100%;
+        justify-content: flex-start !important;
+        margin-bottom: 2px;
+      }
+      .user-info {
+        width: 100%;
+        justify-content: flex-end !important;
+        gap: 7px;
+      }
+      .user-greeting, .user-cargo { max-width: 120px; font-size: 12px; }
+      .user-avatar { width: 21px; height: 21px; font-size: 8.5px; }
+      .btn-sair { font-size: 10px; padding: 3px 7px; }
+      .tab-title{ font-size: 12px; }
+      .tab-add{ padding: 9px 10px; }
+      .tab-add span{ display:none; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- =========================
+       TAB MANAGER (modo normal)
+       ========================= -->
+  <div id="tabApp">
+    <div class="tabs-topbar">
+      <div class="tabs-strip" id="tabsStrip"></div>
+      <button class="tab-add" id="btnAddTab" title="Nova aba">
+        <i data-lucide="plus"></i>
+        <span>Aba</span>
+      </button>
+    </div>
+
+    <!-- Área verde -->
+    <div class="tab-stage" id="tabStage"></div>
+  </div>
+
+  <!-- =========================
+       EMBED APP (modo ?embed=1)
+       ========================= -->
+  <div id="embedApp">
+    <header>
+      <div class="header-content">
+        <div class="logo-group">
+          <div class="notification-icon" onclick="toggleNotificacoes()">
+            <i data-lucide="bell"></i>
+            <div class="notification-badge" id="badgeNotificacoes" style="display:none">0</div>
+            <div class="notification-panel" id="notificacoes">
+              <div class="notif-actions" id="notifActions" style="display:none;">
+                <button class="notif-btn notif-btn-secondary" id="btnMarcarTodas">Marcar todas como lidas</button>
+              </div>
+              <div class="notif-list" id="notifList">
+                <p style="padding:2px 0;">Carregando notificações...</p>
+              </div>
+            </div>
+          </div>
+          <img src="images/logo sistema.png" alt="Logo Power Print" class="logo-img" />
+        </div>
+
+        <div class="user-info">
+          <div class="user-nome-cargo">
+            <span class="user-greeting" id="userNome"></span>
+            <span class="user-cargo" id="userCargoLabel"></span>
+          </div>
+          <div class="user-avatar" id="userAvatar">?</div>
+          <button onclick="logout()" class="btn-sair">Sair</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="card">
+      <h2 class="welcome-title" id="saudacao"></h2>
+      <p class="welcome-subtitle">Bem-vindo ao Sistema Power Print</p>
+      <div class="button-grid">
+        <a class="module-button" id="modComercial" href="comercial.html"><i data-lucide="shopping-bag"></i>Comercial</a>
+        <a class="module-button" id="modEstoque" href="estoque.html"><i data-lucide="boxes"></i>Estoque</a>
+        <a class="module-button" id="modProducao" href="producao.html"><i data-lucide="settings"></i>Produção</a>
+        <a class="module-button" id="modProducaoAvulsa" href="producaoavulsa.html"><i data-lucide="puzzle"></i>Produção Avulsa</a>
+        <a class="module-button" id="modRetiradas" href="retiradas.html"><i data-lucide="truck"></i>Retiradas</a>
+        <a class="module-button" id="modImpressoes" href="impressao_postgres.html"><i data-lucide="printer"></i>Impressões</a>
+
+        <div class="module-button module-blocked" style="position: relative;">
+          <span class="em-breve">
+            <span class="modulo-nome-bloqueado">Design</span>
+            <i data-lucide="clock" class="em-breve-icon"></i>
+            <span>Em breve</span>
+          </span>
+        </div>
+
+        <a class="module-button" id="modGestao" href="gestao.html"><i data-lucide="briefcase"></i>Gestão</a>
+      </div>
+    </div>
+
+    <div class="footer">
+      Power Print - Sistema Beta v0.1 | © 2025 Power Print. Todos os direitos reservados.
+    </div>
+  </div>
+
+  <!-- =========================================
+       SCRIPT EMBED (só roda quando ?embed=1)
+       ========================================= -->
+  <script>
+    if (!window.__PWR_EMBED_MODE__) {
+      // Não executa nada no modo tabs
+    } else {
+      lucide.createIcons();
+
+      window.__PWR_TAB_ACTIVE__ = true;
+      window.addEventListener('message', (e) => {
+        if (e && e.data && e.data.type === 'PWR_TAB_ACTIVE') {
+          window.__PWR_TAB_ACTIVE__ = !!e.data.active;
+        }
+      });
+
+      function toggleNotificacoes() {
+        const painel = document.getElementById('notificacoes');
+        painel.classList.toggle('show');
+      }
+      window.toggleNotificacoes = toggleNotificacoes;
+
+      document.addEventListener('click', function (e) {
+        const painel = document.getElementById('notificacoes');
+        const sino = document.querySelector('.notification-icon');
+        if (painel && sino && !sino.contains(e.target)) {
+          painel.classList.remove('show');
+        }
+      });
+
+      const frases = {
+        madrugada: [ "{nome}, trabalhando a essa hora? Que tal um descanso?", "Não esquece de dormir, {nome}!", "{nome}, até os pixels estão com sono...", "Você é realmente dedicada, {nome}!", "Pausa para um café ou um cochilo, {nome}?", "{nome}, criatividade noturna a mil?", "Luz apagada, foco ligado, né {nome}?", "Estão todos dormindo... menos você, {nome}.", "{nome}, você merece descanso!", "{nome}, você é a definição de comprometimento!" ],
+        cedo: [ "Deus ajuda quem cedo madruga, hein {nome}?", "Bom começo de jornada, {nome}!", "{nome}, o mundo é de quem acorda primeiro!", "Café pronto e trabalho iniciado, {nome}?", "Primeira da fila, como sempre, {nome}!", "Começo de dia com energia, {nome}!", "{nome}, você já tá no jogo antes das 8h!", "Esse pique logo cedo inspira, {nome}!", "{nome}, madrugou de novo, né?", "Quem madruga, conquista! Vai com tudo, {nome}!" ],
+        manha: [ "Bom dia, {nome}!" ],
+        tarde: [ "Boa tarde, {nome}!" ],
+        noite: [ "Boa noite, {nome}!" ]
+      };
+
+      function sortearFraseComMemoria(faixa) {
+        const frasesFaixa = frases[faixa] || ["Olá, {nome}!"];
+        const ultima = localStorage.getItem("ultimaFrase_" + faixa);
+        let tentativa = 0, nova;
+        do {
+          nova = frasesFaixa[Math.floor(Math.random() * frasesFaixa.length)];
+          tentativa++;
+        } while (nova === ultima && tentativa < 10);
+        localStorage.setItem("ultimaFrase_" + faixa, nova);
+        return nova;
+      }
+
+      const agora = new Date();
+      const horaBrasilia = (agora.getUTCHours() - 3 + 24) % 24;
+      let faixa = 'manha';
+      if (horaBrasilia >= 22 || horaBrasilia < 5) faixa = 'madrugada';
+      else if (horaBrasilia >= 5 && horaBrasilia < 8) faixa = 'cedo';
+      else if (horaBrasilia >= 8 && horaBrasilia < 12) faixa = 'manha';
+      else if (horaBrasilia >= 12 && horaBrasilia < 18) faixa = 'tarde';
+      else faixa = 'noite';
+
+      function getAuthUser() {
+        const token = localStorage.getItem('token');
+        const user = JSON.parse(localStorage.getItem('user') || 'null');
+        if (!token || !user) return null;
+        return { token, user };
+      }
+
+      const authLocal = getAuthUser();
+      if (!authLocal) {
+        window.location.href = "login.html";
+      }
+
+      const userLocal = authLocal?.user || { name: "usuário", email: "" };
+      const nomePrimeiro = (userLocal.name || "usuário").split(" ")[0];
+      const frase = sortearFraseComMemoria(faixa).replaceAll("{nome}", nomePrimeiro);
+      const elSaudacao = document.getElementById('saudacao');
+      if (elSaudacao) elSaudacao.textContent = frase;
+
+      function atualizarUsuarioUI() {
+        const auth = getAuthUser();
+        if (!auth) {
+          window.location.href = "login.html";
+          return;
+        }
+
+        const user = auth.user;
+        document.getElementById('userNome').textContent = user.name || "Usuário";
+        document.getElementById('userAvatar').textContent = (user.name || "?").charAt(0).toUpperCase();
+        document.getElementById('userCargoLabel').textContent = user.email || "Conta conectada";
+      }
+      atualizarUsuarioUI();
+
+      function aplicarBloqueioModulos() {
+        return;
+      }
+      aplicarBloqueioModulos();
+
+      function logout() {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.location.href = "login.html";
+      }
+      window.logout = logout;
+
+      window.addEventListener('beforeinstallprompt', function(e) {});
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+          navigator.serviceWorker.register('service-worker.js');
+        });
+      }
+    }
+  </script>
+
+  <!-- =========================================
+       TAB MANAGER (só roda no modo tabs)
+       ========================================= -->
+  <script>
+    if (window.__PWR_EMBED_MODE__) {
+      // Não roda o gerenciador de abas dentro do iframe
+    } else {
+      lucide.createIcons();
+
+      const token = localStorage.getItem('token');
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      if (!token || !user) {
+        window.location.href = "login.html";
+      }
+
+      const LS_TABS = 'pwr_tabs_layout_v1';
+
+      function uid() {
+        return 't_' + Math.random().toString(16).slice(2) + Date.now().toString(16);
+      }
+
+      function cleanTitleFromUrl(url) {
+        try {
+          const u = new URL(url, location.origin);
+          let file = (u.pathname.split('/').pop() || '').toLowerCase();
+
+          if (file === '' || file === 'index.html') return 'Home';
+
+          file = file.replace('.html','').replace(/[_-]+/g,' ').trim();
+          if (!file) return 'Módulo';
+          return file.charAt(0).toUpperCase() + file.slice(1);
+        } catch (e) {
+          return 'Módulo';
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(LS_TABS);
+          if (!raw) return null;
+          const st = JSON.parse(raw);
+          if (!st || !Array.isArray(st.tabs) || !st.tabs.length) return null;
+
+          st.tabs = st.tabs.map(tab => {
+            if (tab && tab.url === 'impressao.html') {
+              return { ...tab, url: 'impressao_postgres.html' };
+            }
+            return tab;
+          });
+
+          return st;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function saveState() {
+        localStorage.setItem(LS_TABS, JSON.stringify(state));
+      }
+
+      let state = loadState() || {
+        activeId: null,
+        tabs: []
+      };
+
+      function ensureOneTab() {
+        if (!state.tabs.length) {
+          const id = uid();
+          state.tabs.push({
+            id,
+            title: 'Home',
+            url: 'index.html?embed=1'
+          });
+          state.activeId = id;
+          saveState();
+        }
+        if (!state.activeId || !state.tabs.find(t => t.id === state.activeId)) {
+          state.activeId = state.tabs[0].id;
+          saveState();
+        }
+      }
+
+      const tabsStrip = document.getElementById('tabsStrip');
+      const tabStage = document.getElementById('tabStage');
+      const btnAddTab = document.getElementById('btnAddTab');
+
+      function getTabById(id) {
+        return state.tabs.find(t => t.id === id);
+      }
+
+      function postActiveToIframes() {
+        state.tabs.forEach(t => {
+          const iframe = document.querySelector(`iframe.tab-iframe[data-tab-id="${t.id}"]`);
+          if (!iframe) return;
+          try {
+            iframe.contentWindow.postMessage({ type: 'PWR_TAB_ACTIVE', active: t.id === state.activeId }, '*');
+          } catch (e) {}
+        });
+      }
+
+      function buildOrGetIframe(tab) {
+        let iframe = document.querySelector(`iframe.tab-iframe[data-tab-id="${tab.id}"]`);
+        if (iframe) return iframe;
+
+        iframe = document.createElement('iframe');
+        iframe.className = 'tab-iframe';
+        iframe.dataset.tabId = tab.id;
+        iframe.src = tab.url || 'index.html?embed=1';
+        iframe.setAttribute('allow', 'camera; microphone; clipboard-read; clipboard-write; fullscreen');
+        iframe.setAttribute('loading', 'eager');
+
+        iframe.addEventListener('load', () => {
+          try {
+            const current = iframe.contentWindow.location.href;
+            tab.url = current.replace(location.origin + '/', '');
+          } catch (e) {}
+
+          try {
+            const t = iframe.contentDocument && iframe.contentDocument.title ? iframe.contentDocument.title : cleanTitleFromUrl(tab.url);
+            tab.title = (t || cleanTitleFromUrl(tab.url)).trim();
+          } catch (e) {
+            tab.title = cleanTitleFromUrl(tab.url);
+          }
+
+          saveState();
+          renderTabs();
+          postActiveToIframes();
+        });
+
+        tabStage.appendChild(iframe);
+        return iframe;
+      }
+
+      function setActive(id) {
+        state.activeId = id;
+        saveState();
+
+        document.querySelectorAll('.tab-btn').forEach(el => {
+          el.classList.toggle('active', el.dataset.tabId === id);
+        });
+
+        document.querySelectorAll('iframe.tab-iframe').forEach(el => {
+          el.classList.toggle('active', el.dataset.tabId === id);
+        });
+
+        postActiveToIframes();
+      }
+
+      function addTab() {
+        const id = uid();
+        state.tabs.push({
+          id,
+          title: 'Home',
+          url: 'index.html?embed=1'
+        });
+        state.activeId = id;
+        saveState();
+        renderTabs();
+        renderIframes();
+        setActive(id);
+      }
+
+      function closeTab(id) {
+        if (state.tabs.length <= 1) {
+          const t = getTabById(id);
+          if (t) {
+            t.url = 'index.html?embed=1';
+            t.title = 'Home';
+            saveState();
+            const iframe = document.querySelector(`iframe.tab-iframe[data-tab-id="${id}"]`);
+            if (iframe) iframe.src = t.url;
+            renderTabs();
+            setActive(id);
+          }
+          return;
+        }
+
+        const idx = state.tabs.findIndex(t => t.id === id);
+        if (idx === -1) return;
+
+        const iframe = document.querySelector(`iframe.tab-iframe[data-tab-id="${id}"]`);
+        if (iframe) iframe.remove();
+
+        const wasActive = state.activeId === id;
+        state.tabs.splice(idx, 1);
+
+        if (wasActive) {
+          const next = state.tabs[idx] || state.tabs[idx - 1] || state.tabs[0];
+          state.activeId = next.id;
+        }
+
+        saveState();
+        renderTabs();
+        renderIframes();
+        setActive(state.activeId);
+      }
+
+      function renderTabs() {
+        tabsStrip.innerHTML = '';
+
+        state.tabs.forEach(tab => {
+          const btn = document.createElement('div');
+          btn.className = 'tab-btn' + (tab.id === state.activeId ? ' active' : '');
+          btn.dataset.tabId = tab.id;
+
+          const title = document.createElement('div');
+          title.className = 'tab-title';
+          title.textContent = tab.title || 'Aba';
+
+          const close = document.createElement('button');
+          close.className = 'tab-close';
+          close.type = 'button';
+          close.title = 'Fechar';
+          close.innerHTML = `<i data-lucide="x"></i>`;
+
+          close.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            closeTab(tab.id);
+          });
+
+          btn.addEventListener('click', () => setActive(tab.id));
+
+          btn.appendChild(title);
+          btn.appendChild(close);
+          tabsStrip.appendChild(btn);
+        });
+
+        lucide.createIcons();
+      }
+
+      function renderIframes() {
+        state.tabs.forEach(tab => buildOrGetIframe(tab));
+      }
+
+      ensureOneTab();
+      renderTabs();
+      renderIframes();
+      setActive(state.activeId);
+
+      btnAddTab.addEventListener('click', addTab);
+
+      document.addEventListener('keydown', (e) => {
+        const isMac = navigator.platform.toLowerCase().includes('mac');
+        const ctrl = isMac ? e.metaKey : e.ctrlKey;
+
+        if (ctrl && e.key.toLowerCase() === 't') {
+          e.preventDefault();
+          addTab();
+        }
+        if (ctrl && e.key.toLowerCase() === 'w') {
+          e.preventDefault();
+          closeTab(state.activeId);
+        }
+      });
+    }
+  </script>
+
+  <!-- =========================================
+       FIREBASE NOTIF (só roda no modo embed)
+       ========================================= -->
+  <script type="module">
+    if (!window.__PWR_EMBED_MODE__) {
+      // Não carrega Firebase no modo tabs
+    } else {
+      const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js");
+      const {
+        getFirestore, collection, query, orderBy, limit, onSnapshot, updateDoc, doc
+      } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyD7OEIs8x7qOwRGNha4Zf85iovISf4iaf4",
+        authDomain: "pwr-sync.firebaseapp.com",
+        projectId: "pwr-sync",
+        storageBucket: "pwr-sync.firebasestorage.app",
+        messagingSenderId: "1008580605443",
+        appId: "1:1008580605443:web:4985a6f6990dc936d88036",
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+
+      const notifListEl = document.getElementById('notifList');
+      const badgeEl = document.getElementById('badgeNotificacoes');
+      const btnMarcarTodas = document.getElementById('btnMarcarTodas');
+      const notifActionsEl = document.getElementById('notifActions');
+
+      if (window.__PWR_TAB_ACTIVE__ && Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+
+      function formatarDataPt(iso) {
+        try {
+          const d = new Date(iso);
+          return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+        } catch { return ''; }
+      }
+
+      async function marcarVisto(id) {
+        try {
+          await updateDoc(doc(db, 'notificacoes', id), { visto: true, vistoEm: new Date().toISOString() });
+        } catch (e) {
+          alert('Falha ao marcar como visto.');
+        }
+      }
+
+      async function marcarTodas(idsNaoVistas) {
+        try {
+          await Promise.all(idsNaoVistas.map(id => updateDoc(doc(db, 'notificacoes', id), { visto: true, vistoEm: new Date().toISOString() })));
+        } catch (e) {
+          alert('Falha ao marcar todas.');
+        }
+      }
+
+      function iniciarNotificacoes() {
+        const q = query(
+          collection(db, 'notificacoes'),
+          orderBy('dataHora', 'desc'),
+          limit(30)
+        );
+
+        let ultimosIds = new Set();
+
+        onSnapshot(q, (snap) => {
+          const docs = [];
+          let naoVistas = [];
+
+          snap.forEach(d => {
+            const data = d.data();
+            docs.push({ id: d.id, ...data });
+            if (!data.visto) naoVistas.push(d.id);
+
+            if (!ultimosIds.has(d.id) && !data.visto) {
+              if (window.__PWR_TAB_ACTIVE__ && Notification.permission === "granted") {
+                new Notification(data.titulo || "Nova notificação", {
+                  body: data.mensagem || "",
+                  icon: "images/logo-192.png"
+                });
+              }
+            }
+          });
+
+          ultimosIds = new Set(docs.map(n => n.id));
+
+          const qtd = naoVistas.length;
+          badgeEl.style.display = qtd > 0 ? '' : 'none';
+          badgeEl.textContent = String(qtd);
+          notifActionsEl.style.display = qtd > 0 ? '' : 'none';
+
+          if (docs.length === 0) {
+            notifListEl.innerHTML = '<p style="padding:2px 0; color:#666;">Sem notificações.</p>';
+            return;
+          }
+
+          notifListEl.innerHTML = docs.map(n => `
+            <div class="notificacao-item ${!n.visto ? 'nao-visto' : ''}">
+              <div class="notif-title">${n.titulo || 'Notificação'}</div>
+              <div class="notif-msg">${n.mensagem || ''}</div>
+              <div class="notif-time">${formatarDataPt(n.dataHora || new Date().toISOString())}</div>
+              <div class="notif-actions">
+                <span style="font-size:11px; color:${n.visto ? '#22a06b' : '#ef4444'};">
+                  ${n.visto ? 'Visto' : 'Não visto'}
+                </span>
+                ${n.visto ? '' : `<button class="notif-btn" data-id="${n.id}" data-action="visto">Marcar como visto</button>`}
+              </div>
+            </div>
+          `).join('');
+
+          notifListEl.querySelectorAll('button[data-action="visto"]').forEach(btn => {
+            btn.onclick = () => marcarVisto(btn.getAttribute('data-id'));
+          });
+
+          btnMarcarTodas.onclick = () => {
+            if (naoVistas.length) marcarTodas(naoVistas);
+          };
+        });
+      }
+
+      iniciarNotificacoes();
+    }
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Power Print - Impressão (PostgreSQL)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root{
+      --primary-color:#154671;
+      --secondary-color:#f1f3f4;
+      --text-color:#111827;
+      --muted:#6b7280;
+      --hover-color:#0f3854;
+      --urgent-color:#DF2828;
+      --urgent-bg:#FFF4F4;
+      --pp-final:#e9631a;
+      --pp-terc:#1767CB;
+      --done-green:#dcfce7;
+      --done-border:#16a34a;
+      --shadow:0 2px 10px rgba(0,0,0,.08);
+      --safe-vspace:12px;
+      --footer-h:44px;
+      --border:#e5e7eb;
+      --surface:#ffffff;
+      --surface-alt:#f9fafb;
+    }
+
+    *{box-sizing:border-box;font-family:'Inter',sans-serif}
+    html,body{height:100%}
+    body{margin:0;background:#fff;color:var(--text-color);padding-block:var(--safe-vspace)}
+
+    .header{
+      min-height:56px;display:flex;flex-wrap:wrap;row-gap:6px;align-items:center;justify-content:space-between;
+      padding:0 12px;background:#fff;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10;
+    }
+    .left-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .back-btn,.btn,.sidebar-btn,.card-btn,.mini-btn,.ghost-btn{
+      border:1px solid var(--border);background:#fff;border-radius:10px;cursor:pointer;
+      display:inline-flex;align-items:center;justify-content:center;gap:8px;
+      transition:background .18s ease,transform .18s ease,border-color .18s ease, box-shadow .18s ease;
+    }
+    .back-btn{width:40px;height:36px}
+    .modulo-title{font-weight:700;color:#6ea8ff}
+    .head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .btn{padding:8px 10px;box-shadow:var(--shadow)}
+    .btn:hover,.mini-btn:hover,.ghost-btn:hover,.sidebar-btn:hover,.card-btn:hover,.back-btn:hover{background:#f8fafc}
+    .btn.primary{background:var(--primary-color);color:#fff;border-color:var(--primary-color)}
+    .btn.danger{background:#fff5f5;color:#b91c1c;border-color:#fecaca}
+    .btn.success{background:#f0fdf4;color:#166534;border-color:#bbf7d0}
+
+    .header-ticker{
+      flex:1 0 100%;display:flex;align-items:center;gap:10px;padding:6px 8px 8px;border-top:1px solid var(--border);
+      overflow:auto;background:#f9fafb;position:relative;
+    }
+    .header-ticker::before{
+      content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+      background-image:radial-gradient(rgba(2,6,23,.22) .6px, transparent .8px);background-size:6px 6px;opacity:.12;
+    }
+    .ticker-track{display:flex;align-items:center;gap:10px;white-space:nowrap;position:relative;z-index:1}
+    .ticker-item{
+      position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:10px;white-space:nowrap;
+      padding:4px 12px;border-radius:999px;background:#f9fafb;border:1px solid var(--border);box-shadow:var(--shadow)
+    }
+    .ticker-dot{width:8px;height:8px;border-radius:999px;background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.5)}
+    .ticker-dot.dot-loss{background:#ef4444;box-shadow:0 0 8px rgba(239,68,68,.5)}
+    .ticker-item .label,.ticker-item .value,.ticker-item .delta{
+      font-family:'Share Tech Mono', monospace;letter-spacing:.3px;font-variant-numeric:tabular-nums
+    }
+    .ticker-item .label{font-size:12px;color:#0f172a;text-transform:uppercase}
+    .ticker-item .value{font-size:14px;font-weight:700;color:#0f172a}
+    .ticker-item .delta{font-size:12px;font-weight:700;color:#16a34a;margin-left:10px;padding-left:10px;border-left:1px solid var(--border)}
+    .ticker-item .delta.neg{color:#b91c1c}
+
+    .container{display:flex;gap:10px;padding:10px}
+    .sidebar{
+      width:66px;display:flex;flex-direction:column;gap:8px;align-items:center;background:#fff;border:1px solid var(--border);
+      border-radius:12px;padding:10px 8px;height:max(74vh,520px);position:sticky;top:66px
+    }
+    .sidebar-btn{width:48px;height:48px;position:relative}
+    .sidebar-btn.active{outline:2px solid var(--primary-color)}
+    .sidebar-btn .dia-label{font-size:12px;font-weight:600}
+    .sidebar-btn i{width:22px;height:22px}
+    .badge{position:absolute;top:-6px;right:-6px;background:#DF2828;color:#fff;font-size:11px;padding:1px 5px;border-radius:999px}
+
+    .main-board{flex:1;overflow:hidden}
+    .board-area{
+      display:flex;gap:12px;overflow:auto;padding:8px;
+      height:calc(100vh - var(--header-h, 96px) - var(--footer-h, 44px) - (var(--safe-vspace) * 2));
+    }
+    .board-col{
+      background:#fff;border:1px solid var(--border);border-radius:12px;min-width:320px;width:320px;padding:8px;display:flex;flex-direction:column
+    }
+    .board-title{
+      font-weight:700;color:var(--primary-color);background:var(--surface-alt);padding:8px;border-radius:10px;
+      border-top:2.5px solid var(--primary-color);margin-bottom:8px
+    }
+    .cards-list{display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0;overflow:auto}
+
+    .impressao-card{
+      display:grid;grid-template-columns:60px 1fr;gap:10px;border:1px solid var(--border);border-left:7px solid transparent;
+      border-radius:12px;background:#fff;padding:8px;position:relative;box-shadow:var(--shadow)
+    }
+    .impressao-card.urgente{border-left-color:var(--urgent-color);background:var(--urgent-bg)}
+    .impressao-card.reimp{border-left-color:#111}
+    .impressao-card.completa{background:var(--done-green);border-left-color:var(--done-border)}
+    .thumb{width:60px;height:44px;border-radius:8px;background:#e6e6e6;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .thumb img{width:100%;height:100%;object-fit:cover}
+    .card-content{display:flex;flex-direction:column;gap:2px;min-width:0}
+    .card-title{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .card-title.final{color:var(--pp-final)}
+    .card-title.terc{color:var(--pp-terc)}
+    .card-desc,.card-acab,.meta,.dims,.done-line{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .card-desc,.card-acab{color:#4b5563}
+    .meta{color:#6b7280}
+    .dims{color:#374151}
+    .done-line{font-weight:600}
+    .card-actions{grid-column:1 / -1;display:flex;gap:8px;flex-wrap:wrap;padding-top:4px}
+    .card-btn,.mini-btn,.ghost-btn{padding:7px 10px;font-size:12px;font-weight:700;border-radius:8px}
+    .card-btn.success{background:#f0fdf4;color:#166534;border-color:#bbf7d0}
+    .card-btn.danger{background:#fff1f2;color:#be123c;border-color:#fecdd3}
+    .ghost-btn{background:#f8fafc;color:#111827}
+    .info-badge{
+      position:absolute;right:6px;bottom:44px;width:22px;height:22px;border-radius:999px;background:#0ea5e9;color:#fff;font-weight:800;
+      font-size:13px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.25);cursor:pointer;
+      box-shadow:0 0 0 0 rgba(14,165,233,.55);animation:infoPulse 1.25s ease-in-out infinite
+    }
+    @keyframes infoPulse{0%{box-shadow:0 0 0 0 rgba(14,165,233,.55)}100%{box-shadow:0 0 0 8px rgba(14,165,233,0)}}
+
+    .fab,.fab-report{
+      position:fixed;bottom:16px;width:58px;height:58px;border:none;background:transparent;cursor:pointer;
+      filter:drop-shadow(0 8px 16px rgba(0,0,0,.2));z-index:40
+    }
+    .fab{right:16px}
+    .fab-report{right:90px}
+    .fab svg,.fab-report .btn{width:58px;height:58px;border-radius:999px}
+    .fab-report .btn{display:flex;align-items:center;justify-content:center}
+
+    .footer{min-height:var(--footer-h);display:flex;align-items:center;justify-content:center;border-top:0;background:#fff;color:#6b7280;font-size:12px}
+
+    .modal-backdrop,.report-backdrop,.modal-concluidos,.modal-view{
+      position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:9999
+    }
+    .modal-backdrop.active,.report-backdrop.active,.modal-concluidos.active,.modal-view.active{display:flex}
+    .modal-window,.report-modal,.modal-concluidos-box,.modal-box{
+      background:#fff;border-radius:16px;border:1px solid var(--border);box-shadow:0 20px 60px rgba(0,0,0,.28)
+    }
+    .modal-window{width:100%;max-width:720px;padding:14px;display:grid;grid-template-columns:minmax(320px, 1fr);gap:12px}
+    .modal-window > *{grid-column:1/-1}
+    .modal-img-upload{height:220px;border:1px dashed #d1d5db;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;background:#f9fafb}
+    .modal-img-upload img{width:100%;height:100%;object-fit:cover}
+    .modal-fields{display:grid;gap:8px}
+    .row{display:flex;gap:8px}
+    label{font-size:13px;color:#555}
+    select,input,textarea{width:100%;border:1px solid var(--border);border-radius:10px;padding:9px 10px;font-size:14px;background:#fff;color:#111}
+    textarea{min-height:80px;resize:vertical}
+    .modal-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding-top:10px}
+    .modal-actions .btn,.modal-actions button{min-height:36px;padding:8px 12px;white-space:nowrap}
+
+    .report-modal{width:540px;max-width:95vw;overflow:hidden}
+    .report-head,.modal-concluidos-header,.inline-head{height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid var(--border)}
+    .report-title,.modal-concluidos-title,.inline-title{font-weight:700;color:var(--primary-color);display:flex;gap:10px;align-items:center}
+    .report-body{padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .report-body .full{grid-column:1 / -1}
+    .report-actions{padding:12px 14px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}
+    .btn-save{background:#19B35E;color:#fff;border-color:#19B35E}
+
+    .modal-concluidos-box{width:92vw;max-width:1200px;height:86vh;display:flex;flex-direction:column}
+    .modal-concluidos-controls{padding:12px 18px;background:#f9fafb;border-bottom:1px solid var(--border);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    .modal-concluidos-body{padding:16px;display:flex;gap:16px;align-content:flex-start;flex-wrap:wrap;overflow:auto}
+    .concluidos-col{background:#f9fafb;border-radius:12px;padding:12px;width:360px;max-height:60vh;overflow:auto;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+    .concluidos-col-title{font-size:14px;font-weight:700;color:var(--primary-color);margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+    .concluido-card{background:#fff;border-radius:12px;box-shadow:0 1.5px 8px rgba(0,0,0,.12);padding:10px;margin-bottom:10px;display:grid;grid-template-columns:60px 1fr;gap:10px;border:1px solid var(--border);border-left:7px solid var(--done-border)}
+    .concluido-thumb{width:58px;height:44px;border-radius:9px;background:#e6e6e6;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .concluido-thumb img{width:100%;height:100%;object-fit:cover}
+    .concluido-title{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .concluido-desc,.concluido-meta{font-size:13px;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .concluido-meta{color:#6b7280}
+
+    .modal-view img{max-width:92vw;max-height:88vh;border-radius:12px}
+    .close-img{position:absolute;top:18px;right:20px;width:40px;height:40px;border:none;border-radius:999px;background:#111;color:#fff;font-size:22px;cursor:pointer}
+    .modal-box{width:min(680px,92vw);padding:16px}
+
+    .inline-modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);z-index:9990}
+    .inline-modal.active{display:flex}
+    .inline-box{width:96vw;height:92vh;border-radius:16px;background:#fff;border:1px solid var(--border);box-shadow:0 28px 80px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden}
+    .inline-iframe{border:0;width:100%;height:calc(100% - 54px);background:#fff}
+    .dock-left{position:fixed;left:16px;bottom:16px;display:flex;flex-direction:column;gap:10px;z-index:40}
+    .round-btn{width:56px;height:56px;border-radius:999px;border:none;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 12px 22px rgba(0,0,0,.22)}
+    .round-btn i{width:24px;height:24px}
+
+
+    .field-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .field-head label{margin:0}
+    .field-subtext{font-size:12px;color:var(--muted);margin-top:-2px}
+    .btn-inline-add{padding:7px 10px;font-size:12px;font-weight:700;border-radius:8px}
+
+    .hidden{display:none !important}
+
+    body.dark-mode{background:#121212;color:#f3f4f6}
+    body.dark-mode .header,body.dark-mode .board-col,body.dark-mode .sidebar,body.dark-mode .modal-window,
+    body.dark-mode .report-modal,body.dark-mode .modal-concluidos-box,body.dark-mode .modal-box,
+    body.dark-mode .inline-box,body.dark-mode .footer{background:#1f1f1f;border-color:#3a3a3a;color:#f3f4f6}
+    body.dark-mode .board-title{background:#242424;color:#6ea8ff;border-top-color:#6ea8ff}
+    body.dark-mode .impressao-card,body.dark-mode .concluido-card{background:#232323;border-color:#3a3a3a}
+    body.dark-mode .impressao-card.completa{background:rgba(34,197,94,.12)}
+    body.dark-mode .thumb,body.dark-mode .concluido-thumb{background:#333}
+    body.dark-mode .card-desc,body.dark-mode .card-acab,body.dark-mode .meta,body.dark-mode .dims,body.dark-mode .done-line,
+    body.dark-mode .concluido-desc,body.dark-mode .concluido-meta{color:#c8d0da}
+    body.dark-mode .btn,body.dark-mode .back-btn,body.dark-mode .sidebar-btn,body.dark-mode .card-btn,body.dark-mode .mini-btn,body.dark-mode .ghost-btn,
+    body.dark-mode select,body.dark-mode input,body.dark-mode textarea{background:#161616;color:#f3f4f6;border-color:#3a3a3a}
+    body.dark-mode .header-ticker{background:#1f1f1f;border-top-color:#3a3a3a}
+    body.dark-mode .ticker-item{background:#232323;border-color:#3a3a3a}
+    body.dark-mode .ticker-item .label,body.dark-mode .ticker-item .value{color:#e5e7eb}
+    body.dark-mode .ticker-item .delta{border-left-color:#3a3a3a;color:#34d399}
+    body.dark-mode .ticker-item .delta.neg{color:#ef4444}
+
+    @media (max-width: 900px){
+      .board-col{min-width:86vw;width:86vw}
+      .concluidos-col{width:100%}
+      .row{flex-direction:column}
+      .report-body{grid-template-columns:1fr}
+    }
+    @media (max-width: 640px){
+      .container{padding:8px;gap:8px}
+      .sidebar{width:58px;padding:8px 6px;height:auto;position:static}
+      .sidebar-btn{width:42px;height:42px}
+      .dock-left{left:10px;bottom:10px}
+      .round-btn{width:48px;height:48px}
+      .fab{right:10px;bottom:10px}
+      .fab-report{right:76px;bottom:10px}
+      .board-area{height:auto;min-height:calc(100vh - 260px)}
+      .head-actions{width:100%;justify-content:flex-end}
+      .header-ticker{overflow-x:auto}
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="left-head">
+      <button class="back-btn" onclick="history.back()" title="Voltar">
+        <i data-lucide="arrow-left" style="width:22px;height:22px"></i>
+      </button>
+      <a href="index.html" title="Início" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:inherit;">
+        <img src="images/logo sistema.png" alt="Logo do sistema" style="height:28px;width:auto;border-radius:6px;">
+      </a>
+      <span class="modulo-title">Módulo de Impressão</span>
+    </div>
+
+    <div class="head-actions">
+      <button id="btnAbrirConcluidos" class="btn primary" title="Ver impressos concluídos">
+        <i data-lucide="printer" style="width:18px;height:18px"></i>
+        Concluídos
+      </button>
+      <button id="toggleDarkMode" class="btn" title="Alternar tema">
+        <i data-lucide="moon-star" style="width:18px;height:18px"></i>
+      </button>
+    </div>
+
+    <div class="header-ticker" id="headerTicker">
+      <div class="ticker-track">
+        <div class="ticker-item"><span class="ticker-dot"></span><span class="label">ADS PROMO</span><span class="value" id="tkPromo">0,00 m²</span><span class="delta" id="tkPromoDelta">▲ 0,00 m²</span></div>
+        <div class="ticker-item"><span class="ticker-dot"></span><span class="label">ADS RITRAMA</span><span class="value" id="tkRitrama">0,00 m²</span><span class="delta" id="tkRitramaDelta">▲ 0,00 m²</span></div>
+        <div class="ticker-item"><span class="ticker-dot"></span><span class="label">ADS PERFURADO</span><span class="value" id="tkPerf">0,00 m²</span><span class="delta" id="tkPerfDelta">▲ 0,00 m²</span></div>
+        <div class="ticker-item"><span class="ticker-dot"></span><span class="label">LONA 440G</span><span class="value" id="tkLona">0,00 m²</span><span class="delta" id="tkLonaDelta">▲ 0,00 m²</span></div>
+        <div class="ticker-item"><span class="ticker-dot dot-loss"></span><span class="label">PERDAS</span><span class="value" id="tkLossTotal">0,00 m²</span><span class="delta neg" id="tkLossDelta">▼ 0,00 m²</span></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="sidebar" id="sidebar">
+      <button class="sidebar-btn active" data-filtro="geral" title="Geral"><i data-lucide="list"></i></button>
+      <button class="sidebar-btn" data-filtro="seg" title="Segunda"><span class="dia-label">Seg</span></button>
+      <button class="sidebar-btn" data-filtro="ter" title="Terça"><span class="dia-label">Ter</span></button>
+      <button class="sidebar-btn" data-filtro="qua" title="Quarta"><span class="dia-label">Qua</span></button>
+      <button class="sidebar-btn" data-filtro="qui" title="Quinta"><span class="dia-label">Qui</span></button>
+      <button class="sidebar-btn" data-filtro="sex" title="Sexta"><span class="dia-label">Sex</span></button>
+      <button class="sidebar-btn" data-filtro="reimp" title="Reimpressão"><i data-lucide="rotate-ccw"></i><span class="badge" id="badge-reimp">0</span></button>
+      <button class="sidebar-btn" data-filtro="pp" title="Cliente Final"><i data-lucide="user-check"></i></button>
+      <button class="sidebar-btn" data-filtro="urgente" title="Urgente"><i data-lucide="alert-triangle"></i><span class="badge" id="badge-urg">0</span></button>
+    </div>
+
+    <div class="main-board">
+      <div class="board-area" id="boardArea"></div>
+    </div>
+
+    <button class="fab" id="openModalBtn" title="Nova Impressão">
+      <svg viewBox="0 0 60 60" width="58" height="58"><circle cx="30" cy="30" r="28" fill="#154671"></circle><rect x="28" y="15" width="4" height="30" rx="2" fill="#fff"></rect><rect x="15" y="28" width="30" height="4" rx="2" fill="#fff"></rect></svg>
+    </button>
+
+    <button class="fab-report" id="btnAbrirReportar" title="Reportar perda">
+      <div class="btn"><i data-lucide="alert-triangle"></i></div>
+    </button>
+  </div>
+
+  <div class="dock-left" aria-label="Acessos rápidos">
+    <button id="btnDockRetiradas" class="round-btn" title="Abrir Retiradas"><i data-lucide="truck"></i></button>
+    <button id="btnDockEstoque" class="round-btn" title="Abrir Estoque"><i data-lucide="package"></i></button>
+    <button id="btnDockProducao" class="round-btn" title="Abrir Produção"><i data-lucide="settings"></i></button>
+  </div>
+
+  <div id="modalInlineRetiradas" class="inline-modal" aria-hidden="true">
+    <div class="inline-box">
+      <div class="inline-head"><div class="inline-title"><i data-lucide="truck"></i> Retiradas</div><button class="btn" id="minimizeRetiradas"><i data-lucide="minus"></i></button></div>
+      <iframe class="inline-iframe" src="retiradas.html"></iframe>
+    </div>
+  </div>
+
+  <div id="modalInlineEstoque" class="inline-modal" aria-hidden="true">
+    <div class="inline-box">
+      <div class="inline-head"><div class="inline-title"><i data-lucide="package"></i> Estoque</div><button class="btn" id="minimizeEstoque"><i data-lucide="minus"></i></button></div>
+      <iframe class="inline-iframe" src="estoque.html"></iframe>
+    </div>
+  </div>
+
+  <div id="modalInlineProducao" class="inline-modal" aria-hidden="true">
+    <div class="inline-box">
+      <div class="inline-head"><div class="inline-title"><i data-lucide="settings"></i> Produção</div><button class="btn" id="minimizeProducao"><i data-lucide="minus"></i></button></div>
+      <iframe class="inline-iframe" src="producaoavulsa.html"></iframe>
+    </div>
+  </div>
+
+  <div class="footer">Power Print - Impressão PostgreSQL | © 2026 Power Print. Todos os direitos reservados.</div>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <form class="modal-window" id="modalWindow" autocomplete="off" onsubmit="return false;">
+      <div class="modal-img-upload" id="imgUploadArea" title="Clique, arraste ou cole (Ctrl+V) uma imagem">
+        <svg viewBox="0 0 100 60"><rect width="100" height="60" rx="12" fill="#DBDBDB"></rect><path d="M16 46L34 28L54 46L76 20L94 50" stroke="#BFC3C9" stroke-width="5" fill="none"></path><circle cx="81" cy="28" r="7" fill="#BFC3C9"></circle></svg>
+        <input type="file" id="inputImg" accept="image/*" style="display:none;">
+      </div>
+      <div class="modal-fields">
+        <div class="field-head">
+          <label>Cliente</label>
+          <button type="button" class="btn btn-inline-add" id="btnAbrirCadastroCliente">
+            <i data-lucide="user-plus" style="width:14px;height:14px"></i>
+            Cadastrar cliente
+          </button>
+        </div>
+        <select id="selCliente" required><option value="">Selecione...</option></select>
+        <div class="field-subtext">Esse menu lê apenas os clientes da conta logada.</div>
+
+        <label>Material</label>
+        <select id="selMaterial" required>
+          <option value="">Selecione</option>
+          <option>Ads. Promo</option>
+          <option>Ads. Ritrama</option>
+          <option>Ads. Fosco</option>
+          <option>Ads. Blackout Promo</option>
+          <option>Ads. Perfurado</option>
+          <option>Ads. Transparente</option>
+          <option>Lona 440g (B)</option>
+          <option>Lona 440g (F)</option>
+          <option>Lona 300g (B)</option>
+          <option>Lona 300g (F)</option>
+        </select>
+
+        <label>Acabamento</label>
+        <select id="selAcabamento" required>
+          <option value="">Selecione</option>
+          <option>Sem acab.</option>
+          <option>Acab. Ilhós</option>
+          <option>Acab. Banner</option>
+          <option>Acab. Faixa</option>
+          <option>Rec. Eletr</option>
+          <option>Rec. Manual</option>
+          <option>Ps 2mm</option>
+          <option>Ps 1mm</option>
+          <option>P/ Acrílico</option>
+          <option>P/ Esticar</option>
+          <option>Inst. Local</option>
+        </select>
+
+        <div class="row">
+          <div style="flex:1;">
+            <label>Quant.</label>
+            <input type="number" id="inputQtd" min="1" required>
+          </div>
+          <div style="flex:1;">
+            <label>Tam. (ex: 1,20x0,80)</label>
+            <input type="text" id="inputTam" placeholder="LxA em metros" required>
+          </div>
+        </div>
+
+        <div class="row">
+          <div style="flex:1;">
+            <label>Data de Entrega</label>
+            <input type="date" id="inputData" required>
+          </div>
+          <div style="flex:1;">
+            <label>m²</label>
+            <input type="text" id="m2Info" readonly value="0,00">
+          </div>
+        </div>
+
+        <label>Info</label>
+        <textarea id="inputInfo" placeholder="Observações, instruções, etc."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button id="btnExcluir" class="btn danger" type="button" style="display:none"><i data-lucide="trash-2"></i>Excluir</button>
+        <button id="btnUrg" class="btn" type="button">Salvar como Urgente</button>
+        <button id="btnReimp" class="btn" type="button">Salvar como Reimp.</button>
+        <button id="btnSalvar" class="btn primary" type="submit">Salvar</button>
+        <button id="btnCancelar" class="btn" type="button">Cancelar</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="modalClienteBackdrop" class="report-backdrop" aria-hidden="true">
+    <div class="report-modal" role="dialog" aria-modal="true" style="max-width:520px;">
+      <div class="report-head">
+        <div class="report-title"><i data-lucide="user-plus"></i> Cadastro rápido de cliente</div>
+        <button class="btn" id="btnFecharCliente" aria-label="Fechar">✕</button>
+      </div>
+      <form id="formClienteRapido">
+        <div class="report-body" style="grid-template-columns:1fr;">
+          <div class="full">
+            <label for="clienteNomeRapido">Nome do cliente</label>
+            <input id="clienteNomeRapido" type="text" placeholder="Ex.: João Silva ou Empresa X" required />
+          </div>
+          <div class="full">
+            <label for="clienteTipoRapido">Tipo do cliente</label>
+            <select id="clienteTipoRapido" required>
+              <option value="final">Cliente final</option>
+              <option value="terceirizado">Terceirizado</option>
+            </select>
+          </div>
+          <div class="full">
+            <div class="field-subtext">Cadastro temporário vinculado somente à conta logada pelo token.</div>
+          </div>
+        </div>
+        <div class="report-actions">
+          <button type="button" class="btn" id="btnCancelarCliente">Cancelar</button>
+          <button type="submit" class="btn btn-save" id="btnSalvarClienteRapido">Salvar cliente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="reportBackdrop" class="report-backdrop" aria-hidden="true">
+    <div class="report-modal" role="dialog" aria-modal="true">
+      <div class="report-head">
+        <div class="report-title"><i data-lucide="alert-triangle"></i> Reportar perda de mídia</div>
+        <button class="btn" id="btnFecharReportar" aria-label="Fechar">✕</button>
+      </div>
+
+      <form id="reportForm">
+        <div class="report-body">
+          <div>
+            <label for="repMaterial">Material</label>
+            <select id="repMaterial" required>
+              <option value="">Selecione…</option>
+              <option>Ads. Promo</option>
+              <option>Ads. Ritrama</option>
+              <option>Ads. Fosco</option>
+              <option>Ads. Blackout Promo</option>
+              <option>Ads. Perfurado</option>
+              <option>Ads. Transparente</option>
+              <option>Lona 440g (B)</option>
+              <option>Lona 440g (F)</option>
+              <option>Lona 300g (B)</option>
+              <option>Lona 300g (F)</option>
+            </select>
+          </div>
+          <div>
+            <label for="repQtd">Quantidade</label>
+            <input id="repQtd" type="number" min="1" step="1" value="1" />
+          </div>
+          <div>
+            <label for="repL">Largura (m)</label>
+            <input id="repL" type="number" inputmode="decimal" step="0.01" min="0" placeholder="ex.: 1.20" required />
+          </div>
+          <div>
+            <label for="repA">Altura (m)</label>
+            <input id="repA" type="number" inputmode="decimal" step="0.01" min="0" placeholder="ex.: 2.00" required />
+          </div>
+          <div class="full">
+            <label for="repArea">Área perdida (m²)</label>
+            <input id="repArea" type="text" readonly value="0,00" />
+          </div>
+          <div>
+            <label for="repMotivo">Motivo</label>
+            <select id="repMotivo" required>
+              <option value="">Selecione…</option>
+              <option>Mídia danificada</option>
+              <option>Erro de impressão</option>
+              <option>Entupimento / teste</option>
+              <option>Refile / sobra não aproveitável</option>
+              <option>Erro de operador</option>
+              <option value="outro">Outro (especificar)</option>
+            </select>
+          </div>
+          <div>
+            <label for="repMotivoOutro">Outro (opcional)</label>
+            <input id="repMotivoOutro" type="text" placeholder="Descreva o motivo" disabled />
+          </div>
+          <div class="full">
+            <label for="repObs">Observações (opcional)</label>
+            <textarea id="repObs" rows="3" placeholder="Ex.: cabeça sujou no final da bobina"></textarea>
+          </div>
+        </div>
+
+        <div class="report-actions">
+          <button type="button" class="btn" id="btnCancelarReportar">Cancelar</button>
+          <button type="submit" class="btn btn-save" id="btnSalvarReportar">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-concluidos" id="modalImpConcluidos">
+    <div class="modal-concluidos-box">
+      <div class="modal-concluidos-header">
+        <div class="modal-concluidos-title"><i data-lucide="printer"></i> Impressos Concluídos</div>
+        <button class="btn" onclick="fecharModalImpConcluidos()">×</button>
+      </div>
+      <div class="modal-concluidos-controls">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button class="btn" onclick="navegarMesImp(-1)"><i data-lucide="chevron-left"></i> Mês anterior</button>
+          <div id="mesAtualImpDisplay" style="font-weight:700;color:var(--primary-color)">—</div>
+          <button class="btn" onclick="navegarMesImp(1)">Próximo mês <i data-lucide="chevron-right"></i></button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input type="text" id="buscaClienteImp" placeholder="Pesquisar cliente…" style="max-width:220px">
+          <input type="date" id="filtroDataInicioImp">
+          <span style="opacity:.6">a</span>
+          <input type="date" id="filtroDataFimImp">
+          <button class="btn" onclick="filtrarHojeImp()"><i data-lucide="calendar"></i>Hoje</button>
+          <button class="btn" onclick="aplicarFiltroConcluidosImp()"><i data-lucide="filter"></i>Filtrar</button>
+          <button class="btn" onclick="limparFiltroConcluidosImp()"><i data-lucide="x-circle"></i>Limpar</button>
+        </div>
+      </div>
+      <div class="modal-concluidos-body" id="impConcluidosBody"><div style="opacity:.6">Carregando…</div></div>
+    </div>
+  </div>
+
+  <div class="modal-view" id="modalImgView">
+    <button class="close-img" onclick="fecharModalImgView()">×</button>
+    <img id="imgFullScreen" src="" alt="Imagem ampliada">
+  </div>
+
+  <div id="infoBackdrop" class="report-backdrop" aria-hidden="true" style="display:none;">
+    <div class="report-modal" role="dialog" aria-modal="true" style="max-width:680px;">
+      <div class="report-head">
+        <div class="report-title"><i data-lucide="info"></i> Informações da demanda</div>
+        <button class="btn" id="btnFecharInfo" aria-label="Fechar">✕</button>
+      </div>
+      <div class="report-body" style="grid-template-columns:1fr;">
+        <div class="full">
+          <label>Texto</label>
+          <div id="infoTexto" style="white-space:pre-wrap; border:1px solid var(--border); border-radius:10px; padding:10px;"></div>
+        </div>
+      </div>
+      <div class="report-actions"><button type="button" class="btn btn-save" id="btnOkInfo">Ok</button></div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================
+       INTEGRAÇÃO NOVA COM API / POSTGRESQL
+       Este HTML usa o token salvo no login do teste.
+       Separação por usuário continua no backend por user_id.
+    ============================================================ */
+    const API = {
+      clientes: '/api/impressao/clientes',
+      clientesCreate: '/api/impressao/clientes',
+      demandas: '/api/impressao/demandas',
+      dashboard: '/api/impressao/dashboard',
+      concluidos: '/api/impressao/concluidos',
+      perdas: '/api/impressao/perdas'
+    };
+
+    const token = localStorage.getItem('token');
+    const user  = JSON.parse(localStorage.getItem('user') || '{}');
+    if (!token) window.location.href = '/login.html';
+
+    async function apiFetch(url, options = {}) {
+      const response = await fetch(url, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + token,
+          ...(options.headers || {})
+        }
+      });
+      const contentType = response.headers.get('content-type') || '';
+      const data = contentType.includes('application/json') ? await response.json() : await response.text();
+      if (!response.ok) {
+        const message = typeof data === 'object' && data && data.error ? data.error : 'Erro na API.';
+        throw new Error(message);
+      }
+      return data;
+    }
+
+    const MATERIAIS_LIST = [
+      { key: 'Ads. Promo', nome: 'Ads. Promocional' },
+      { key: 'Ads. Ritrama', nome: 'Ads. Ritrama' },
+      { key: 'Ads. Fosco', nome: 'Ads. Fosco' },
+      { key: 'Ads. Blackout Promo', nome: 'Ads. Blackout Promo' },
+      { key: 'Ads. Perfurado', nome: 'Ads. Perfurado' },
+      { key: 'Ads. Transparente', nome: 'Ads. Transparente' },
+      { key: 'Lona 440g', nome: 'Lona 440g', agrupados: ['Lona 440g (B)', 'Lona 440g (F)'] },
+      { key: 'Lona 300g', nome: 'Lona 300g', agrupados: ['Lona 300g (B)', 'Lona 300g (F)'] }
+    ];
+
+    let impressos = [];
+    let concluidosCache = [];
+    let clientes = [];
+    let perdasMesTotal = 0;
+    let perdasHojeTotal = 0;
+    let filtroAtual = 'geral';
+    let idEdicao = null;
+    let imgBase64 = null;
+    let statusSalvamento = 'normal';
+    let __mesOffsetImp = 0;
+    let __buscaClienteImp = '';
+
+    function formatM2(v){ return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 }); }
+    function toNumberBR(v){ return parseFloat(String(v || '').replace(',', '.')) || 0; }
+    function parseAreaM2FromTam(tamStr){
+      if(!tamStr) return 0;
+      const clean = String(tamStr).toLowerCase().replace(/\s/g,'');
+      const parts = clean.split('x');
+      if(parts.length !== 2) return 0;
+      return (parseFloat(parts[0].replace(',', '.')) || 0) * (parseFloat(parts[1].replace(',', '.')) || 0);
+    }
+    function getMonthRange(offset=0){
+      const base = new Date();
+      base.setMonth(base.getMonth()+offset, 1);
+      base.setHours(0,0,0,0);
+      const ini = new Date(base);
+      const fim = new Date(base); fim.setMonth(fim.getMonth()+1,1);
+      return { ini, fim, label: base.toLocaleDateString('pt-BR',{month:'long', year:'numeric'}) };
+    }
+    function dateInputValue(d = new Date()){
+      const y = d.getFullYear();
+      const m = String(d.getMonth()+1).padStart(2,'0');
+      const day = String(d.getDate()).padStart(2,'0');
+      return `${y}-${m}-${day}`;
+    }
+    function getDayRange(offsetDays=0){
+      const d = new Date();
+      d.setDate(d.getDate()+offsetDays);
+      d.setHours(0,0,0,0);
+      const ini = new Date(d);
+      const fim = new Date(d); fim.setDate(fim.getDate()+1);
+      return { ini, fim };
+    }
+
+    function setDefaultDate(){
+      const d = new Date();
+      d.setDate(d.getDate()+2);
+      document.getElementById('inputData').value = dateInputValue(d);
+    }
+
+    function placeholderUploadMarkup(){
+      return `
+        <svg viewBox="0 0 100 60"><rect width="100" height="60" rx="12" fill="#DBDBDB"></rect><path d="M16 46L34 28L54 46L76 20L94 50" stroke="#BFC3C9" stroke-width="5" fill="none"></path><circle cx="81" cy="28" r="7" fill="#BFC3C9"></circle></svg>
+        <input type="file" id="inputImg" accept="image/*" style="display:none;">`;
+    }
+
+    function uploadAreaMarkup(img){
+      return img ? `<img src="${img}" alt="preview"><input type="file" id="inputImg" accept="image/*" style="display:none;">` : placeholderUploadMarkup();
+    }
+
+    function updateM2Info(){
+      const tam = document.getElementById('inputTam').value;
+      document.getElementById('m2Info').value = formatM2(parseAreaM2FromTam(tam));
+    }
+
+    function getMaterialKey(material){
+      if (String(material || '').startsWith('Lona 440g')) return 'Lona 440g';
+      if (String(material || '').startsWith('Lona 300g')) return 'Lona 300g';
+      return material;
+    }
+
+    function filtrarImpressaoPorSidebar(item){
+      switch (filtroAtual){
+        case 'geral': return true;
+        case 'reimp': return !!item.reimp;
+        case 'pp': return item.cliente_tipo === 'final';
+        case 'urgente': return !!item.urgente;
+        case 'seg': case 'ter': case 'qua': case 'qui': case 'sex': {
+          const diaMap = { seg:1, ter:2, qua:3, qui:4, sex:5 };
+          if (!item.data_entrega) return false;
+          const d = new Date(item.data_entrega + 'T00:00:00');
+          return d.getDay() === diaMap[filtroAtual];
+        }
+        default: return true;
+      }
+    }
+
+    function renderCardHtml(item){
+      const total = Number(item.qtd || 1);
+      const feito = Number(item.concluido || 0);
+      const corCliente = item.cliente_tipo === 'terceirizado' ? 'terc' : item.cliente_tipo === 'final' ? 'final' : '';
+      const completaClass = feito >= total ? ' completa' : '';
+      const flagsClass = (item.urgente ? ' urgente' : '') + (item.reimp ? ' reimp' : '');
+      const thumb = item.img ? `<img src="${item.img}" alt="img" onclick="event.stopPropagation();expandirImagemProjeto('${item.img}')">` : `<svg viewBox="0 0 48 28"><rect width="48" height="28" rx="7" fill="#DDD"></rect><path d="M5 20L13 13L22 20L33 9L43 22" stroke="#BFC3C9" stroke-width="3" fill="none"></path><circle cx="39" cy="13" r="3" fill="#BFC3C9"></circle></svg>`;
+      const info = item.info || '';
+      return `
+        <div class="impressao-card${completaClass}${flagsClass}">
+          <div class="thumb">${thumb}</div>
+          <div class="card-content">
+            <span class="card-title ${corCliente}">${item.cliente || '-'}</span>
+            <span class="card-desc">${item.material || ''}</span>
+            <span class="card-acab">${item.acabamento || ''}</span>
+            <span class="meta">Entrega: ${formatarData(item.data_entrega)}</span>
+            <span class="dims">${total}x ${item.tam || ''}</span>
+            <span class="done-line">Concluído: ${feito} / ${total}</span>
+          </div>
+          ${info ? `<button class="info-badge" onclick="event.stopPropagation();abrirInfoTexto(${item.id})">i</button>` : ''}
+          <div class="card-actions">
+            <button class="ghost-btn" onclick="editarImpressao(${item.id})">Editar</button>
+            ${feito < total ? `<button class="card-btn" onclick="adicionarConcluido(${item.id}, ${total}, ${feito})">+ Concluídos</button>` : ''}
+            <button class="card-btn success" onclick="marcarComoConcluido(${item.id}, ${total}, ${feito})">Concluir</button>
+            <button class="card-btn danger" onclick="excluirImpressao(${item.id})">Excluir</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderizarColunasPorMaterial(){
+      const board = document.getElementById('boardArea');
+      board.innerHTML = '';
+
+      const cols = MATERIAIS_LIST.map(mat => {
+        const lista = impressos
+          .filter(item => {
+            const key = getMaterialKey(item.material);
+            return key === mat.key && filtrarImpressaoPorSidebar(item);
+          })
+          .sort((a,b) => (Number(b.urgente)-Number(a.urgente)) || (Number(b.reimp)-Number(a.reimp)) || (new Date(a.data_entrega) - new Date(b.data_entrega)));
+        return { mat, lista };
+      }).filter(col => col.lista.length > 0);
+
+      if (!cols.length){
+        board.innerHTML = '<div style="opacity:.65;padding:16px;">Nenhuma demanda com o filtro atual.</div>';
+        lucide.createIcons();
+        return;
+      }
+
+      cols.forEach(({ mat, lista }) => {
+        const col = document.createElement('div');
+        col.className = 'board-col';
+        col.innerHTML = `
+          <div class="board-title">${mat.nome}</div>
+          <div class="cards-list">${lista.map(renderCardHtml).join('')}</div>
+        `;
+        board.appendChild(col);
+      });
+
+      lucide.createIcons();
+    }
+
+    function atualizarBadges(){
+      let urg=0, reimp=0;
+      impressos.forEach(i => {
+        if (i.reimp) reimp++;
+        if (i.urgente) urg++;
+      });
+      document.getElementById('badge-urg').textContent = urg;
+      document.getElementById('badge-reimp').textContent = reimp;
+    }
+
+    function formatarData(v){
+      if (!v) return '—';
+      const d = new Date(v + 'T00:00:00');
+      return d.toLocaleDateString('pt-BR');
+    }
+
+    function aplicarTicker(dashboard){
+      const totaisMes = dashboard?.totais_mes || {};
+      const totaisHoje = dashboard?.totais_hoje || {};
+      const map = [
+        ['promo','tkPromo','tkPromoDelta'],
+        ['ritrama','tkRitrama','tkRitramaDelta'],
+        ['perfurado','tkPerf','tkPerfDelta'],
+        ['lona440','tkLona','tkLonaDelta']
+      ];
+      map.forEach(([key,valId,deltaId]) => {
+        const val = Number(totaisMes[key] || 0);
+        const delta = Number(totaisHoje[key] || 0);
+        document.getElementById(valId).textContent = formatM2(val) + ' m²';
+        document.getElementById(deltaId).textContent = '▲ ' + formatM2(delta) + ' m²';
+      });
+      perdasMesTotal = Number(dashboard?.perdas_mes || 0);
+      perdasHojeTotal = Number(dashboard?.perdas_hoje || 0);
+      document.getElementById('tkLossTotal').textContent = formatM2(perdasMesTotal) + ' m²';
+      document.getElementById('tkLossDelta').textContent = '▼ ' + formatM2(perdasHojeTotal) + ' m²';
+    }
+
+    async function carregarClientes(clienteSelecionado = ''){
+      clientes = await apiFetch(API.clientes);
+      const options = ['<option value="">Selecione...</option>']
+        .concat(clientes.map(c => `<option value="${c.nome}|${c.tipo || 'final'}">${c.nome} (${c.tipo === 'terceirizado' ? 'Terceirizado' : 'Final'})</option>`));
+      const select = document.getElementById('selCliente');
+      select.innerHTML = options.join('');
+      if (clienteSelecionado) select.value = clienteSelecionado;
+    }
+
+    function abrirModalClienteRapido(){
+      document.getElementById('modalClienteBackdrop').classList.add('active');
+      document.getElementById('formClienteRapido').reset();
+      lucide.createIcons();
+      document.getElementById('clienteNomeRapido').focus();
+    }
+
+    function fecharModalClienteRapido(){
+      document.getElementById('modalClienteBackdrop').classList.remove('active');
+      document.getElementById('formClienteRapido').reset();
+    }
+
+    async function salvarClienteRapido(event){
+      event.preventDefault();
+      const nome = document.getElementById('clienteNomeRapido').value.trim();
+      const tipo = document.getElementById('clienteTipoRapido').value;
+
+      if (!nome){
+        alert('Informe o nome do cliente.');
+        return;
+      }
+
+      try{
+        const novoCliente = await apiFetch(API.clientesCreate, {
+          method:'POST',
+          body: JSON.stringify({ nome, tipo })
+        });
+
+        const valorSelecionado = `${novoCliente.nome}|${novoCliente.tipo || tipo || 'final'}`;
+        await carregarClientes(valorSelecionado);
+        fecharModalClienteRapido();
+        lucide.createIcons();
+      }catch(error){
+        alert(error.message);
+      }
+    }
+
+    async function carregarDemandas(){
+      impressos = await apiFetch(API.demandas);
+      renderizarColunasPorMaterial();
+      atualizarBadges();
+    }
+
+    async function carregarDashboard(){
+      const dashboard = await apiFetch(API.dashboard);
+      aplicarTicker(dashboard);
+    }
+
+    async function carregarTudoInicial(){
+      try{
+        await Promise.all([carregarClientes(), carregarDemandas(), carregarDashboard()]);
+      }catch(error){
+        alert('Erro ao carregar módulo de impressão: ' + error.message);
+      }
+    }
+
+    function abrirModalImpressao(item = null){
+      document.getElementById('modalBackdrop').classList.add('active');
+      lucide.createIcons();
+      document.getElementById('modalWindow').reset();
+      document.getElementById('btnExcluir').style.display = item ? '' : 'none';
+      document.getElementById('imgUploadArea').innerHTML = uploadAreaMarkup(item?.img || '');
+      imgBase64 = item?.img || null;
+      idEdicao = item?.id || null;
+
+      if (item){
+        document.getElementById('selCliente').value = `${item.cliente || ''}|${item.cliente_tipo || 'final'}`;
+        document.getElementById('selMaterial').value = item.material || '';
+        document.getElementById('selAcabamento').value = item.acabamento || '';
+        document.getElementById('inputQtd').value = item.qtd || 1;
+        document.getElementById('inputTam').value = item.tam || '';
+        document.getElementById('inputData').value = item.data_entrega || '';
+        document.getElementById('inputInfo').value = item.info || '';
+      } else {
+        setDefaultDate();
+      }
+      updateM2Info();
+    }
+
+    function fecharModalImpressao(){
+      document.getElementById('modalBackdrop').classList.remove('active');
+      idEdicao = null;
+      imgBase64 = null;
+      statusSalvamento = 'normal';
+      document.getElementById('imgUploadArea').innerHTML = uploadAreaMarkup('');
+    }
+
+    async function salvarImpressao(tipo='normal'){
+      statusSalvamento = tipo;
+      const [cliente, clienteTipo='final'] = (document.getElementById('selCliente').value || '').split('|');
+      const payload = {
+        cliente,
+        cliente_tipo: clienteTipo,
+        material: document.getElementById('selMaterial').value,
+        acabamento: document.getElementById('selAcabamento').value,
+        qtd: Number(document.getElementById('inputQtd').value || 1),
+        tam: document.getElementById('inputTam').value,
+        area_m2: parseAreaM2FromTam(document.getElementById('inputTam').value),
+        data_entrega: document.getElementById('inputData').value,
+        info: document.getElementById('inputInfo').value,
+        img: imgBase64 || '',
+        urgente: tipo === 'urgente',
+        reimp: tipo === 'reimp'
+      };
+
+      if (!payload.cliente || !payload.material || !payload.acabamento || !payload.qtd || !payload.tam || !payload.data_entrega){
+        alert('Preencha todos os campos obrigatórios.');
+        return;
+      }
+
+      try{
+        if (idEdicao){
+          await apiFetch(`${API.demandas}/${idEdicao}`, { method:'PUT', body: JSON.stringify(payload) });
+        } else {
+          await apiFetch(API.demandas, { method:'POST', body: JSON.stringify(payload) });
+        }
+        fecharModalImpressao();
+        await Promise.all([carregarDemandas(), carregarDashboard()]);
+      }catch(error){
+        alert(error.message);
+      }
+    }
+
+    async function editarImpressao(id){
+      const item = impressos.find(i => Number(i.id) === Number(id));
+      if (!item) return;
+      abrirModalImpressao(item);
+    }
+    window.editarImpressao = editarImpressao;
+
+    async function excluirImpressao(id){
+      if (!confirm('Deseja excluir esta impressão?')) return;
+      try{
+        await apiFetch(`${API.demandas}/${id}`, { method:'DELETE' });
+        await Promise.all([carregarDemandas(), carregarDashboard()]);
+      }catch(error){ alert(error.message); }
+    }
+    window.excluirImpressao = excluirImpressao;
+
+    async function adicionarConcluido(id, total, feito){
+      const maxRestante = Number(total) - Number(feito);
+      if (maxRestante <= 0) return;
+      const valor = prompt(`Quantos itens deseja adicionar?\nRestante: ${maxRestante}`, '1');
+      if (valor === null) return;
+      const add = Number(valor);
+      if (!add || add < 1) return;
+      try{
+        await apiFetch(`${API.demandas}/${id}/progresso`, { method:'PATCH', body: JSON.stringify({ add }) });
+        await carregarDemandas();
+      }catch(error){ alert(error.message); }
+    }
+    window.adicionarConcluido = adicionarConcluido;
+
+    async function marcarComoConcluido(id, total, feito){
+      if (Number(total) > 1 && Number(feito) < Number(total)){
+        alert(`Registre os concluídos antes de marcar como concluído.\nConcluído: ${feito}/${total}`);
+        return;
+      }
+      try{
+        await apiFetch(`${API.demandas}/${id}/concluir`, { method:'POST' });
+        await Promise.all([carregarDemandas(), carregarDashboard()]);
+        if (document.getElementById('modalImpConcluidos').classList.contains('active')) await carregarImpConcluidosMesAtual();
+      }catch(error){ alert(error.message); }
+    }
+    window.marcarComoConcluido = marcarComoConcluido;
+
+    async function carregarImpConcluidosMesAtual(){
+      const filtroIni = document.getElementById('filtroDataInicioImp').value;
+      const filtroFim = document.getElementById('filtroDataFimImp').value;
+      let ini, fim, label;
+      if (filtroIni && filtroFim){
+        ini = filtroIni; fim = filtroFim; label = 'Filtrado';
+      } else {
+        const r = getMonthRange(__mesOffsetImp);
+        ini = dateInputValue(r.ini);
+        const end = new Date(r.fim); end.setDate(end.getDate()-1);
+        fim = dateInputValue(end);
+        label = r.label;
+      }
+      document.getElementById('mesAtualImpDisplay').textContent = label.charAt(0).toUpperCase() + label.slice(1);
+      const params = new URLSearchParams({ start: ini, end: fim, cliente: __buscaClienteImp || '' });
+      const body = document.getElementById('impConcluidosBody');
+      body.innerHTML = '<div style="opacity:.6;">Carregando...</div>';
+      try{
+        concluidosCache = await apiFetch(`${API.concluidos}?${params.toString()}`);
+        const buckets = {};
+        concluidosCache.forEach(p => {
+          const key = p.cliente || '— sem cliente —';
+          if (!buckets[key]) buckets[key] = [];
+          buckets[key].push(p);
+        });
+        const clientesOrdenados = Object.keys(buckets).sort((a,b) => a.localeCompare(b, 'pt', { sensitivity:'base' }));
+        body.innerHTML = '';
+        clientesOrdenados.forEach(cli => {
+          const col = document.createElement('div');
+          col.className = 'concluidos-col';
+          col.innerHTML = `<div class="concluidos-col-title">${cli}</div>`;
+          buckets[cli].sort((a,b) => new Date(b.impresso_em) - new Date(a.impresso_em)).forEach(p => {
+            const corCliente = p.cliente_tipo === 'terceirizado' ? 'terc' : p.cliente_tipo === 'final' ? 'final' : '';
+            const thumb = p.img ? `<img src="${p.img}" alt="">` : '<svg viewBox="0 0 48 28"><rect width="48" height="28" rx="7" fill="#DDD"></rect></svg>';
+            const card = document.createElement('div');
+            card.className = 'concluido-card';
+            card.innerHTML = `
+              <div class="concluido-thumb">${thumb}</div>
+              <div>
+                <div class="concluido-title ${corCliente}">${p.cliente || '-'}</div>
+                <div class="concluido-desc">${p.material || ''} · ${p.acabamento || ''}</div>
+                <div class="concluido-desc">${p.qtd || 1}x ${p.tam || ''}</div>
+                <div class="concluido-meta">Impresso em: <b>${new Date(p.impresso_em).toLocaleDateString('pt-BR')}</b></div>
+              </div>
+            `;
+            col.appendChild(card);
+          });
+          body.appendChild(col);
+        });
+        if (!clientesOrdenados.length) body.innerHTML = '<div style="opacity:.7;">Nenhum cliente encontrado neste período.</div>';
+      }catch(error){
+        body.innerHTML = '<div style="color:#b91c1c;">' + error.message + '</div>';
+      }
+    }
+    window.carregarImpConcluidosMesAtual = carregarImpConcluidosMesAtual;
+
+    function abrirModalImpConcluidos(){
+      document.getElementById('modalImpConcluidos').classList.add('active');
+      if (!document.getElementById('filtroDataInicioImp').value && !document.getElementById('filtroDataFimImp').value) filtrarHojeImp();
+      else carregarImpConcluidosMesAtual();
+      lucide.createIcons();
+    }
+    function fecharModalImpConcluidos(){ document.getElementById('modalImpConcluidos').classList.remove('active'); }
+    function navegarMesImp(delta){ __mesOffsetImp += delta; carregarImpConcluidosMesAtual(); }
+    function aplicarFiltroConcluidosImp(){ carregarImpConcluidosMesAtual(); }
+    function limparFiltroConcluidosImp(){ document.getElementById('filtroDataInicioImp').value=''; document.getElementById('filtroDataFimImp').value=''; carregarImpConcluidosMesAtual(); }
+    function filtrarHojeImp(){ const hoje = dateInputValue(new Date()); document.getElementById('filtroDataInicioImp').value = hoje; document.getElementById('filtroDataFimImp').value = hoje; __mesOffsetImp = 0; aplicarFiltroConcluidosImp(); }
+    window.fecharModalImpConcluidos = fecharModalImpConcluidos;
+    window.navegarMesImp = navegarMesImp;
+    window.aplicarFiltroConcluidosImp = aplicarFiltroConcluidosImp;
+    window.limparFiltroConcluidosImp = limparFiltroConcluidosImp;
+    window.filtrarHojeImp = filtrarHojeImp;
+
+    function abrirInfoTexto(id){
+      const item = impressos.find(i => Number(i.id) === Number(id));
+      document.getElementById('infoTexto').textContent = item?.info || 'Sem informações registradas.';
+      document.getElementById('infoBackdrop').style.display = 'flex';
+    }
+    window.abrirInfoTexto = abrirInfoTexto;
+
+    function expandirImagemProjeto(src){ document.getElementById('imgFullScreen').src = src; document.getElementById('modalImgView').classList.add('active'); }
+    function fecharModalImgView(){ document.getElementById('modalImgView').classList.remove('active'); document.getElementById('imgFullScreen').src = ''; }
+    window.expandirImagemProjeto = expandirImagemProjeto;
+    window.fecharModalImgView = fecharModalImgView;
+
+    function fecharInfo(){ document.getElementById('infoBackdrop').style.display = 'none'; }
+
+    function bindUploadArea(){
+      const area = document.getElementById('imgUploadArea');
+      area.onclick = () => area.querySelector('#inputImg')?.click();
+      area.ondragover = e => { e.preventDefault(); area.style.outline = '2px dashed #154671'; };
+      area.ondragleave = () => { area.style.outline = 'none'; };
+      area.ondrop = e => {
+        e.preventDefault(); area.style.outline = 'none';
+        const file = e.dataTransfer.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => { imgBase64 = reader.result; area.innerHTML = uploadAreaMarkup(imgBase64); bindUploadArea(); };
+        reader.readAsDataURL(file);
+      };
+      const input = area.querySelector('#inputImg');
+      if (input){
+        input.onchange = e => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => { imgBase64 = reader.result; area.innerHTML = uploadAreaMarkup(imgBase64); bindUploadArea(); };
+          reader.readAsDataURL(file);
+        };
+      }
+    }
+
+    document.addEventListener('paste', e => {
+      if (!document.getElementById('modalBackdrop').classList.contains('active')) return;
+      const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+      if (!item) return;
+      const file = item.getAsFile();
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        imgBase64 = reader.result;
+        document.getElementById('imgUploadArea').innerHTML = uploadAreaMarkup(imgBase64);
+        bindUploadArea();
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('openModalBtn').onclick = () => abrirModalImpressao();
+    document.getElementById('btnAbrirCadastroCliente').onclick = abrirModalClienteRapido;
+    document.getElementById('btnFecharCliente').onclick = fecharModalClienteRapido;
+    document.getElementById('btnCancelarCliente').onclick = fecharModalClienteRapido;
+    document.getElementById('formClienteRapido').addEventListener('submit', salvarClienteRapido);
+    document.getElementById('modalClienteBackdrop').addEventListener('click', e => { if (e.target === document.getElementById('modalClienteBackdrop')) fecharModalClienteRapido(); });
+
+    document.getElementById('btnCancelar').onclick = fecharModalImpressao;
+    document.getElementById('btnSalvar').onclick = e => { e.preventDefault(); salvarImpressao('normal'); };
+    document.getElementById('btnReimp').onclick = e => { e.preventDefault(); salvarImpressao('reimp'); };
+    document.getElementById('btnUrg').onclick = e => { e.preventDefault(); salvarImpressao('urgente'); };
+    document.getElementById('btnExcluir').onclick = () => { if (idEdicao) excluirImpressao(idEdicao).then(fecharModalImpressao); };
+    document.getElementById('inputTam').addEventListener('input', updateM2Info);
+    document.getElementById('btnAbrirConcluidos').addEventListener('click', abrirModalImpConcluidos);
+    document.getElementById('buscaClienteImp').addEventListener('input', e => { __buscaClienteImp = e.target.value || ''; carregarImpConcluidosMesAtual(); });
+
+    document.querySelectorAll('.sidebar-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.sidebar-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        filtroAtual = btn.getAttribute('data-filtro');
+        renderizarColunasPorMaterial();
+      });
+    });
+
+    if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+    document.getElementById('toggleDarkMode').addEventListener('click', () => {
+      document.body.classList.toggle('dark-mode');
+      localStorage.setItem('theme', document.body.classList.contains('dark-mode') ? 'dark' : 'light');
+    });
+
+    function bindDock(btnId, modalId, closeId){
+      const btn = document.getElementById(btnId);
+      const modal = document.getElementById(modalId);
+      const close = document.getElementById(closeId);
+      btn.addEventListener('click', () => { modal.classList.toggle('active'); });
+      close.addEventListener('click', () => modal.classList.remove('active'));
+      modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('active'); });
+    }
+    bindDock('btnDockRetiradas','modalInlineRetiradas','minimizeRetiradas');
+    bindDock('btnDockEstoque','modalInlineEstoque','minimizeEstoque');
+    bindDock('btnDockProducao','modalInlineProducao','minimizeProducao');
+
+    const repMotivo = document.getElementById('repMotivo');
+    const repMotivoOutro = document.getElementById('repMotivoOutro');
+    const repQtd = document.getElementById('repQtd');
+    const repL = document.getElementById('repL');
+    const repA = document.getElementById('repA');
+    const repArea = document.getElementById('repArea');
+    function atualizarAreaPerda(){ repArea.value = formatM2(toNumberBR(repL.value) * toNumberBR(repA.value) * (Number(repQtd.value || 1))); }
+    ['input','change'].forEach(evt => { repQtd.addEventListener(evt, atualizarAreaPerda); repL.addEventListener(evt, atualizarAreaPerda); repA.addEventListener(evt, atualizarAreaPerda); });
+    atualizarAreaPerda();
+    repMotivo.addEventListener('change', () => {
+      if (repMotivo.value === 'outro'){ repMotivoOutro.removeAttribute('disabled'); repMotivoOutro.focus(); }
+      else { repMotivoOutro.value = ''; repMotivoOutro.setAttribute('disabled','disabled'); }
+    });
+
+    function abrirReportar(){ document.getElementById('reportBackdrop').classList.add('active'); }
+    function fecharReportar(){ document.getElementById('reportBackdrop').classList.remove('active'); document.getElementById('reportForm').reset(); repMotivoOutro.setAttribute('disabled','disabled'); atualizarAreaPerda(); }
+    document.getElementById('btnAbrirReportar').addEventListener('click', abrirReportar);
+    document.getElementById('btnFecharReportar').addEventListener('click', fecharReportar);
+    document.getElementById('btnCancelarReportar').addEventListener('click', fecharReportar);
+    document.getElementById('reportBackdrop').addEventListener('click', e => { if (e.target === document.getElementById('reportBackdrop')) fecharReportar(); });
+    document.getElementById('reportForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const payload = {
+        material: document.getElementById('repMaterial').value,
+        quantidade: Number(repQtd.value || 1),
+        largura_m: toNumberBR(repL.value),
+        altura_m: toNumberBR(repA.value),
+        area_m2_perdida: toNumberBR(repL.value) * toNumberBR(repA.value) * Number(repQtd.value || 1),
+        motivo: repMotivo.value === 'outro' ? (repMotivoOutro.value || 'Outro') : repMotivo.value,
+        motivo_raw: repMotivo.value,
+        observacao: document.getElementById('repObs').value || ''
+      };
+      try{
+        await apiFetch(API.perdas, { method:'POST', body: JSON.stringify(payload) });
+        fecharReportar();
+        await carregarDashboard();
+        alert('Perda registrada com sucesso.');
+      }catch(error){ alert(error.message); }
+    });
+
+    document.getElementById('btnFecharInfo').addEventListener('click', fecharInfo);
+    document.getElementById('btnOkInfo').addEventListener('click', fecharInfo);
+    document.getElementById('infoBackdrop').addEventListener('click', e => { if (e.target === document.getElementById('infoBackdrop')) fecharInfo(); });
+    document.getElementById('modalImgView').addEventListener('click', e => { if (e.target === document.getElementById('modalImgView')) fecharModalImgView(); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape'){
+        if (document.getElementById('modalImgView').classList.contains('active')) fecharModalImgView();
+        if (document.getElementById('infoBackdrop').style.display === 'flex') fecharInfo();
+        if (document.getElementById('modalClienteBackdrop').classList.contains('active')) fecharModalClienteRapido();
+      }
+    });
+
+    window.addEventListener('load', () => {
+      bindUploadArea();
+      carregarTudoInicial();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

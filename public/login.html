@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login - Teste PostgreSQL</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #154671;
+      --bg: #f7f9fc;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #dbe3ee;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1100px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 28px;
+    }
+
+    .title {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+    label {
+      display: block;
+      margin: 14px 0 6px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 15px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--primary);
+    }
+
+    button {
+      width: 100%;
+      margin-top: 18px;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--primary);
+      color: white;
+    }
+
+    button:hover {
+      opacity: 0.95;
+    }
+
+    .message {
+      margin-top: 14px;
+      font-size: 14px;
+      font-weight: 600;
+      min-height: 20px;
+    }
+
+    .error {
+      color: var(--danger);
+    }
+
+    .success {
+      color: var(--success);
+    }
+
+    @media (max-width: 800px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="title">Entrar</div>
+      <div class="subtitle">Use sua conta para acessar suas anotações.</div>
+
+      <label for="loginEmail">Email</label>
+      <input id="loginEmail" type="email" placeholder="seuemail@teste.com" />
+
+      <label for="loginPassword">Senha</label>
+      <input id="loginPassword" type="password" placeholder="Digite sua senha" />
+
+      <button id="btnLogin">Entrar</button>
+      <div id="loginMessage" class="message"></div>
+    </div>
+
+    <div class="card">
+      <div class="title">Criar conta</div>
+      <div class="subtitle">Cada conta terá suas próprias anotações.</div>
+
+      <label for="registerName">Nome</label>
+      <input id="registerName" type="text" placeholder="Seu nome" />
+
+      <label for="registerEmail">Email</label>
+      <input id="registerEmail" type="email" placeholder="seuemail@teste.com" />
+
+      <label for="registerPassword">Senha</label>
+      <input id="registerPassword" type="password" placeholder="Crie uma senha" />
+
+      <button id="btnRegister">Criar conta</button>
+      <div id="registerMessage" class="message"></div>
+    </div>
+  </div>
+
+  <script>
+    const loginEmail = document.getElementById('loginEmail');
+    const loginPassword = document.getElementById('loginPassword');
+    const btnLogin = document.getElementById('btnLogin');
+    const loginMessage = document.getElementById('loginMessage');
+
+    const registerName = document.getElementById('registerName');
+    const registerEmail = document.getElementById('registerEmail');
+    const registerPassword = document.getElementById('registerPassword');
+    const btnRegister = document.getElementById('btnRegister');
+    const registerMessage = document.getElementById('registerMessage');
+
+    const token = localStorage.getItem('token');
+    if (token) {
+      window.location.href = '/index.html';
+    }
+
+    function setMessage(element, text, type) {
+      element.textContent = text;
+      element.className = 'message ' + type;
+    }
+
+    btnRegister.addEventListener('click', async () => {
+      setMessage(registerMessage, '', '');
+
+      try {
+        const response = await fetch('/api/register', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            name: registerName.value,
+            email: registerEmail.value,
+            password: registerPassword.value
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          setMessage(registerMessage, data.error || 'Erro ao criar conta.', 'error');
+          return;
+        }
+
+        setMessage(registerMessage, data.message, 'success');
+
+        loginEmail.value = registerEmail.value;
+        loginPassword.value = registerPassword.value;
+
+        registerName.value = '';
+        registerEmail.value = '';
+        registerPassword.value = '';
+      } catch (error) {
+        setMessage(registerMessage, 'Erro de conexão com o servidor.', 'error');
+      }
+    });
+
+    btnLogin.addEventListener('click', async () => {
+      setMessage(loginMessage, '', '');
+
+      try {
+        const response = await fetch('/api/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            email: loginEmail.value,
+            password: loginPassword.value
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          setMessage(loginMessage, data.error || 'Erro no login.', 'error');
+          return;
+        }
+
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify(data.user));
+
+        window.location.href = '/home.html';
+      } catch (error) {
+        setMessage(loginMessage, 'Erro de conexão com o servidor.', 'error');
+      }
+    });
+  </script>
+</body>
+</html>
